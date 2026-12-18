@@ -5,7 +5,16 @@
  */
 import { spawn } from 'node:child_process';
 
-const env = { ...process.env, EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL || 'https://dokyu.onrender.com' };
-console.log(`Dokyu on your phone: server ${env.EXPO_PUBLIC_API_URL}\nOpen Expo Go and scan the QR code below.\n`);
-const child = spawn('npx', ['expo', 'start', '--tunnel', '--go'], { stdio: 'inherit', shell: true, env });
+const env = {
+  ...process.env,
+  EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL || 'https://dokyu.onrender.com',
+};
+console.log(
+  `Dokyu on your phone: server ${env.EXPO_PUBLIC_API_URL}\nOpen Expo Go and scan the QR code below.\n`,
+);
+const child = spawn('npx', ['expo', 'start', '--tunnel', '--go'], {
+  stdio: 'inherit',
+  shell: true,
+  env,
+});
 child.on('exit', (code) => process.exit(code ?? 0));

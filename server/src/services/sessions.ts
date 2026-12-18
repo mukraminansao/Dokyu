@@ -56,6 +56,14 @@ async function createRefresh(
   return { refreshToken, refreshExpiresAt };
 }
 
+/** Signs out one device: revokes every live refresh token in its family. */
+async function revokeFamily(db: PrismaClient, familyId: string) {
+  await db.refreshToken.updateMany({
+    where: { familyId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
 /** Starts a new session (a new family) after a successful sign-in. */
 export async function startSession(
   db: PrismaClient,
@@ -92,10 +100,7 @@ export async function rotateSession(
 
   if (row.revokedAt) {
     // A replaced token came back: treat the device as compromised and sign it out everywhere in this family.
-    await db.refreshToken.updateMany({
-      where: { familyId: row.familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await revokeFamily(db, row.familyId);
     await audit(db, {
       actorId: row.userId,
       action: 'auth.refresh_reuse',
@@ -114,10 +119,7 @@ export async function rotateSession(
     data: { revokedAt: new Date() },
   });
   if (claimed.count !== 1) {
-    await db.refreshToken.updateMany({
-      where: { familyId: row.familyId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await revokeFamily(db, row.familyId);
     return { ok: false, reason: 'reused' };
   }
 
@@ -138,10 +140,7 @@ export async function endSessionByToken(
 ): Promise<string | null> {
   const row = await db.refreshToken.findUnique({ where: { tokenHash: sha256(presented) } });
   if (!row) return null;
-  await db.refreshToken.updateMany({
-    where: { familyId: row.familyId, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
+  await revokeFamily(db, row.familyId);
   return row.userId;
 }
 

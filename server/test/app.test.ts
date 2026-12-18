@@ -38,6 +38,22 @@ describe('API', () => {
     expect((await request(app).get('/api/v1/offices?lat=6.05')).status).toBe(400);
   });
 
+  it('answers malformed or oversized JSON bodies with a client error, not 500', async () => {
+    const malformed = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('X-Dokyu-Client', 'web')
+      .send('{"email":');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body.error).toBeTypeOf('string');
+    const oversized = await request(app)
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .set('X-Dokyu-Client', 'web')
+      .send(JSON.stringify({ email: 'x'.repeat(200_000) }));
+    expect(oversized.status).toBe(413);
+  });
+
   it('refuses bad environment without printing secrets', () => {
     expect(() => loadEnv({ DATABASE_URL: 'nope', JWT_ACCESS_SECRET: 'short-secret' })).toThrow(
       /DATABASE_URL/,

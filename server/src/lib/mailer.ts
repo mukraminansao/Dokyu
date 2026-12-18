@@ -34,18 +34,22 @@ export class ResendMailer implements Mailer {
     private readonly from: string,
   ) {}
   async send(mail: Mail): Promise<void> {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: this.from,
-        to: [mail.to],
-        subject: mail.subject,
-        text: mail.text,
-      }),
-    });
-    // Never throw to the user: sign-up and reset answer the same way whether or not email worked.
-    if (!res.ok) console.error(`Email to provider failed with status ${res.status}`);
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: this.from,
+          to: [mail.to],
+          subject: mail.subject,
+          text: mail.text,
+        }),
+      });
+      // Never throw to the user: sign-up and reset answer the same way whether or not email worked.
+      if (!res.ok) console.error(`Email to provider failed with status ${res.status}`);
+    } catch {
+      console.error('Email provider could not be reached');
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 /** Email providers: the request Brevo receives, and the sender format. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BrevoMailer, parseFrom } from '../src/lib/mailer.js';
+import { BrevoMailer, ResendMailer, parseFrom } from '../src/lib/mailer.js';
 
 describe('mailer', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -42,6 +42,18 @@ describe('mailer', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     await expect(
       new BrevoMailer('k', 'a@b.co').send({ to: 'x@y.z', subject: 's', text: 't' }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('never throws when Resend fails or is unreachable', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('no', { status: 401 })));
+    await expect(
+      new ResendMailer('k', 'a@b.co').send({ to: 'x@y.z', subject: 's', text: 't' }),
+    ).resolves.toBeUndefined();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await expect(
+      new ResendMailer('k', 'a@b.co').send({ to: 'x@y.z', subject: 's', text: 't' }),
     ).resolves.toBeUndefined();
   });
 });

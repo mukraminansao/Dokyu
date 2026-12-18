@@ -129,6 +129,13 @@ export function createApp(env: Env, db: PrismaClient, deps: AppDeps = {}) {
   }
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+    // Client mistakes flagged by Express itself (malformed JSON, a body over the size limit) keep their
+    // 4xx status instead of looking like a server failure.
+    const status = (err as { status?: unknown; expose?: unknown } | null)?.status;
+    if (typeof status === 'number' && status >= 400 && status < 500 && err.expose) {
+      res.status(status).json({ error: 'Something went wrong' });
+      return;
+    }
     // Never leak stack traces to clients.
     console.error(err);
     res.status(500).json({ error: 'Something went wrong' });

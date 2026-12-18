@@ -2,7 +2,7 @@
  * /api/v1/me — the signed-in user's own profile and devices. Every query is scoped to req.auth.sub,
  * so one user can never read or change another user's data (ownership checks, plan §5.4).
  */
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -27,13 +27,19 @@ export function meRouter(db: PrismaClient, jwt: Jwt) {
     const u = await db.user.findUnique({ where: { id }, select: { email: true } });
     return u ? isDemo(u.email) : false;
   };
-
-  r.get('/', async (req, res) => {
+  /** The signed-in user's row, or null after answering 401 if the account no longer exists. */
+  const activeUser = async (req: Request, res: Response) => {
     const user = await db.user.findUnique({ where: { id: req.auth!.sub } });
     if (!user || user.deletedAt) {
       res.status(401).json({ error: 'Please sign in again' });
-      return;
+      return null;
     }
+    return user;
+  };
+
+  r.get('/', async (req, res) => {
+    const user = await activeUser(req, res);
+    if (!user) return;
     res.json({ data: toPublicUser(user) });
   });
 
@@ -41,11 +47,8 @@ export function meRouter(db: PrismaClient, jwt: Jwt) {
     const input = validate(profileUpdateSchema, req.body, res);
     if (!input) return;
     const { onboarded, ...fields } = input;
-    const current = await db.user.findUnique({ where: { id: req.auth!.sub } });
-    if (!current || current.deletedAt) {
-      res.status(401).json({ error: 'Please sign in again' });
-      return;
-    }
+    const current = await activeUser(req, res);
+    if (!current) return;
     const user = await db.user.update({
       where: { id: current.id },
       data: {
@@ -176,11 +179,8 @@ export function meRouter(db: PrismaClient, jwt: Jwt) {
   r.delete('/', async (req, res) => {
     const input = validate(z.object({ password: z.string().min(1).max(200) }), req.body, res);
     if (!input) return;
-    const user = await db.user.findUnique({ where: { id: req.auth!.sub } });
-    if (!user || user.deletedAt) {
-      res.status(401).json({ error: 'Please sign in again' });
-      return;
-    }
+    const user = await activeUser(req, res);
+    if (!user) return;
     if (!(await verifyPassword(user.passwordHash, input.password))) {
       res.status(403).json({ error: 'That password is not correct' });
       return;
